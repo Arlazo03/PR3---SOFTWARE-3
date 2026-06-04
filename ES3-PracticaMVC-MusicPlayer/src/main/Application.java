@@ -1,14 +1,17 @@
 package main;
 
+import controller.PlayerController;
 import controller.PlayerControllerInterface;
 import domain.DirectoryWatcher;
 import domain.PlayerModel;
 import domain.PlayerModelInterface;
 import view.DropdownPlayerView;
+import view.ListPlayerView;
 import view.PlayerViewInterface;
 import view.ViewType;
 
 import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Application {
@@ -21,13 +24,14 @@ public class Application {
     private ViewType currentViewType;
 
     public Application(){
-        directoryPath = FileSystems.getDefault().getPath("resources");
+        directoryPath = resolveMusicDirectory();
         model = new PlayerModel(directoryPath);
         view = new DropdownPlayerView(model);
         currentViewType = ViewType.DROPDOWN;
         watcher = new DirectoryWatcher(directoryPath,model);
 
-        // TODO: Create controller
+        controller = new PlayerController(model, view, this);
+        view.setController(controller);
 
         view.setVisible(true);
     }
@@ -36,12 +40,36 @@ public class Application {
      * This method is called when the user wishes to switch the view (the UI).
      */
     public void switchView(){
-        //TODO: Some guidance
-        //1. Hide current view
-        //2. Dispose of the view/UI (we do NOT want to exit and shutdown)
-        //3. Prepare the new view and make sure that all relevant attributes are updated
-        //4. Make changes so that view and controller and properly linked
-        //5. Show new view
+        view.setVisible(false);
+        view.dispose();
+
+        if (currentViewType == ViewType.DROPDOWN) {
+            view = new ListPlayerView(model);
+            currentViewType = ViewType.LIST;
+        } else {
+            view = new DropdownPlayerView(model);
+            currentViewType = ViewType.DROPDOWN;
+        }
+
+        controller.setPlayerView(view);
+        view.setController(controller);
+        view.setVisible(true);
+    }
+
+    private Path resolveMusicDirectory() {
+        Path[] candidates = new Path[]{
+                FileSystems.getDefault().getPath("resources"),
+                FileSystems.getDefault().getPath("src"),
+                FileSystems.getDefault().getPath("ES3-PracticaMVC-MusicPlayer", "src")
+        };
+
+        for (Path candidate : candidates) {
+            if (Files.isDirectory(candidate)) {
+                return candidate;
+            }
+        }
+
+        return candidates[0];
     }
 
     public static void main (String[] args){

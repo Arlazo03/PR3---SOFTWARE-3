@@ -2,37 +2,96 @@ package domain;
 
 import javax.sound.sampled.*;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Observable;
+import java.util.stream.Collectors;
 
-public class PlayerModel { //TODO: You may need to complete this header
+public class PlayerModel extends Observable implements PlayerModelInterface {
 
     private Clip currentClip;
     private List<File> availableFiles;
     private Path musicDirectory;
-
-    //TODO: You may add attribues if you need them.
-
+    private String currentSongName;
 
 
     public PlayerModel(Path musicDirectory) {
-        //TODO: Complete
+        this.musicDirectory = musicDirectory;
+        this.availableFiles = new ArrayList<>();
+        this.currentSongName = "";
+        loadFileInfo();
     }
 
     @Override
     public void playSong(String fileName) {
-        //TODO: Ensure only one song/audio clip plays at a time
+        if (fileName == null || fileName.trim().isEmpty()) {
+            return;
+        }
+
+        stopSong();
 
         try {
-            File filePath = new File(musicDirectory + "/" + fileName);
+            File filePath = musicDirectory.resolve(fileName).toFile();
             AudioInputStream audioInput = AudioSystem.getAudioInputStream(filePath);
             currentClip = AudioSystem.getClip();
+            Clip clip = currentClip;
             currentClip.open(audioInput);
+            currentSongName = fileName;
+            currentClip.addLineListener(event -> {
+                if (event.getType() == LineEvent.Type.STOP
+                        && clip == currentClip
+                        && clip.getMicrosecondPosition() >= clip.getMicrosecondLength()) {
+                    clearCurrentClip();
+                    notifyModelChanged();
+                }
+            });
             currentClip.start();
-            //At this point, the clip can be played
-            //TODO: Use a LineListener to receive notifications when an audio clip stops playing because it's over
+            notifyModelChanged();
+        } catch (UnsupportedAudioFileException | IOException | LineUnavailableException e) {
+            clearCurrentClip();
+            notifyModelChanged();
+            e.printStackTrace();
         }
-        //TODO: Deal with Exceptions
+    }
+
+    @Override
+    public void stopSong() {
+        if (currentClip != null) {
+            currentClip.stop();
+        }
+        clearCurrentClip();
+        notifyModelChanged();
+    }
+
+    @Override
+    public List<String> getFileNameList() {
+        return availableFiles.stream()
+                .map(File::getName)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void updateFileList() {
+        loadFileInfo();
+        if (!currentSongName.isEmpty()
+                && availableFiles.stream().noneMatch(file -> file.getName().equals(currentSongName))) {
+            stopSong();
+        } else {
+            notifyModelChanged();
+        }
+    }
+
+    @Override
+    public boolean isSongPlaying() {
+        return currentClip != null && currentClip.isRunning();
+    }
+
+    @Override
+    public String getCurrentSongName() {
+        return currentSongName;
     }
 
 
@@ -52,6 +111,20 @@ public class PlayerModel { //TODO: You may need to complete this header
                 availableFiles.add(file);
             }
         }
+        availableFiles.sort(Comparator.comparing(File::getName));
+    }
+
+    private void clearCurrentClip() {
+        if (currentClip != null) {
+            currentClip.close();
+            currentClip = null;
+        }
+        currentSongName = "";
+    }
+
+    private void notifyModelChanged() {
+        setChanged();
+        notifyObservers();
     }
 
 }

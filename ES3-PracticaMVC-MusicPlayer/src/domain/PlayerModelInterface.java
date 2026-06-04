@@ -2,7 +2,7 @@ package domain;
 
 import java.util.List;
 
-public interface PlayerModelInterface{ //TODO: You may need to complete this header
+public interface PlayerModelInterface{
 
     /*THIS INTERFACE SHOULD NOT NEED MORE METHODS*/
 

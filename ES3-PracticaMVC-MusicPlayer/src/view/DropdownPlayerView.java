@@ -1,83 +1,110 @@
 package view;
 
-
+import controller.PlayerControllerInterface;
 import domain.PlayerModelInterface;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Observable;
+import java.util.Observer;
 
+public class DropdownPlayerView extends JFrame implements PlayerViewInterface, Observer {
 
-public class DropdownPlayerView extends JFrame  { //TODO: Complete class header
     private JComboBox<String> songDropdown = new JComboBox<>();
-    private JButton btnPlay = new JButton("▶ Play");
-    private JButton btnStop = new JButton("⏹ Stop");
-    private JButton btnSwitch = new JButton("⟳ Switch");
-
+    private JButton btnPlay = new JButton("Play");
+    private JButton btnStop = new JButton("Stop");
+    private JButton btnSwitch = new JButton("Switch");
     private JLabel lblStatus;
 
-    //TODO: Add missing attributes
+    private PlayerModelInterface model;
+    private PlayerControllerInterface controller;
 
     public DropdownPlayerView(PlayerModelInterface model) {
-        //TODO: Do something with input model
-
+        this.model = model;
+        ((Observable) model).addObserver(this);
 
         setTitle("Compact MVC Player");
         setSize(350, 150);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLayout(new FlowLayout());
 
-
         add(new JLabel("Select Song:"));
         add(songDropdown);
-
         add(btnPlay);
         add(btnStop);
         add(btnSwitch);
 
         setTextForLblStatus();
         add(lblStatus);
-
-        //TODO: Populate dropdown with song list
+        setSongListData(model.getFileNameList().toArray(new String[0]));
 
         addPlayListener();
         addStopListener();
         addSwitchListener();
-
-        //TODO: Add instruction to follow MVC pattern
-
     }
 
-    private void setTextForLblStatus() {
-        //TODO: Complete this. Show the appropriate status text in the UI, depending on whether a song is playing or not.
+    @Override
+    public void setController(PlayerControllerInterface playerController) {
+        this.controller = playerController;
     }
 
-    private void addPlayListener(){
-        //TODO: Complete to capture play button clicks
+    @Override
+    public void update(Observable o, Object arg) {
+        SwingUtilities.invokeLater(() -> {
+            setSongListData(model.getFileNameList().toArray(new String[0]));
+            setTextForLblStatus();
+        });
     }
-
-    private void addStopListener() {
-        //TODO: Complete to capture stop button clicks
-    }
-
-    private void addSwitchListener(){
-        //TODO: Complete to capture switch button clicks
-    }
-
-    /**
-     * Adds the songs' names in the input array in the appropiate area of the UI,
-     * so that they can be shown to the user.
-     * @param names
-     */
-    private void setSongListData(String[] names) {
-        //TODO: This may help you populate the song list in the UI
-
-    }
-
 
     @Override
     public void dispose() {
-        //TODO: Something should be done here, before disposing of the view.
+        ((Observable) model).deleteObserver(this);
         super.dispose();
     }
 
+    private void setTextForLblStatus() {
+        String text = model.isSongPlaying()
+                ? "Playing: " + model.getCurrentSongName()
+                : "No song is playing";
+        if (lblStatus == null) {
+            lblStatus = new JLabel(text);
+        } else {
+            lblStatus.setText(text);
+        }
+    }
+
+    private void addPlayListener() {
+        btnPlay.addActionListener(e -> {
+            if (controller != null && songDropdown.getSelectedItem() != null) {
+                controller.playSelectedSong(songDropdown.getSelectedItem().toString());
+            }
+        });
+    }
+
+    private void addStopListener() {
+        btnStop.addActionListener(e -> {
+            if (controller != null) {
+                controller.stopSong();
+            }
+        });
+    }
+
+    private void addSwitchListener() {
+        btnSwitch.addActionListener(e -> {
+            if (controller != null) {
+                controller.switchView();
+            }
+        });
+    }
+
+    private void setSongListData(String[] names) {
+        String selectedSong = (String) songDropdown.getSelectedItem();
+        songDropdown.removeAllItems();
+        for (String name : names) {
+            songDropdown.addItem(name);
+        }
+        if (selectedSong != null) {
+            songDropdown.setSelectedItem(selectedSong);
+        }
+    }
 }

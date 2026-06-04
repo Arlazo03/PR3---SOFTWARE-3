@@ -1,33 +1,34 @@
 package view;
 
-
+import controller.PlayerControllerInterface;
 import domain.PlayerModelInterface;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Observable;
+import java.util.Observer;
 
+public class ListPlayerView extends JFrame implements PlayerViewInterface, Observer {
 
-public class ListPlayerView extends JFrame { //TODO: Complete class header
-    private JButton btnStop = new JButton("⏹ Stop");
-    private JButton btnSwitch = new JButton("⟳ Switch");
+    private JButton btnStop = new JButton("Stop");
+    private JButton btnSwitch = new JButton("Switch");
     private JList<String> songList = new JList<>();
     private JLabel lblStatus = new JLabel("Select a song to start");
 
-    //TODO: Add missing attributes
-
+    private PlayerModelInterface model;
+    private PlayerControllerInterface controller;
 
     public ListPlayerView(PlayerModelInterface model) {
-
-        //TODO: Do something with input model
+        this.model = model;
+        ((Observable) model).addObserver(this);
 
         setTitle("MVC Audio Player");
         setSize(400, 300);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-
-
         setLayout(new BorderLayout());
+
         add(new JScrollPane(songList), BorderLayout.CENTER);
 
         JPanel controls = new JPanel();
@@ -37,60 +38,70 @@ public class ListPlayerView extends JFrame { //TODO: Complete class header
 
         setTextForLblStatus();
         add(lblStatus, BorderLayout.NORTH);
-
-
-        //TODO: Populate JList with song list
+        setSongListData(model.getFileNameList().toArray(new String[0]));
 
         addClickedSongListener();
         addStopListener();
         addSwitchListener();
-
-
-
-        //TODO: Add instruction to follow MVC pattern
     }
 
+    @Override
+    public void setController(PlayerControllerInterface playerController) {
+        this.controller = playerController;
+    }
 
+    @Override
+    public void update(Observable o, Object arg) {
+        SwingUtilities.invokeLater(() -> {
+            setSongListData(model.getFileNameList().toArray(new String[0]));
+            setTextForLblStatus();
+        });
+    }
+
+    @Override
+    public void dispose() {
+        ((Observable) model).deleteObserver(this);
+        super.dispose();
+    }
 
     private void addStopListener() {
-        //TODO: Complete to capture stop button clicks
-    }
-
-
-    private void addClickedSongListener(){
-        songList.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                //TODO: Complete this to ensure that when a song/audio file is double clicked, it can be played
+        btnStop.addActionListener(e -> {
+            if (controller != null) {
+                controller.stopSong();
             }
         });
     }
 
-    private void addSwitchListener(){
-        //TODO: Complete to capture switch button clicks
+    private void addClickedSongListener() {
+        songList.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && controller != null && !songList.isSelectionEmpty()) {
+                    controller.playSelectedSong(songList.getSelectedValue());
+                }
+            }
+        });
+    }
+
+    private void addSwitchListener() {
+        btnSwitch.addActionListener(e -> {
+            if (controller != null) {
+                controller.switchView();
+            }
+        });
     }
 
     private void setTextForLblStatus() {
-        //TODO: Complete this. Show the appropriate status text in the UI, depending on whether a song is playing or not.
+        lblStatus.setText(model.isSongPlaying()
+                ? "Playing: " + model.getCurrentSongName()
+                : "No song is playing");
     }
 
-    /**
-     * Adds the songs' names in the input array in the appropiate area of the UI,
-     * so that they can be shown to the user.
-     * @param names
-     */
     private void setSongListData(String[] names) {
-        //TODO: This may help you populate the song list in the UI
-
+        String selectedSong = songList.getSelectedValue();
+        songList.setListData(names);
+        if (selectedSong != null) {
+            songList.setSelectedValue(selectedSong, true);
+        }
     }
-
-
-
-    @Override
-    public void dispose(){
-        //TODO: Something should be done here, before disposing of the view.
-        super.dispose();
-    }
-    
-
 }

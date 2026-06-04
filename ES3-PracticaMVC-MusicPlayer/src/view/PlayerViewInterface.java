@@ -3,7 +3,7 @@ package view;
 import controller.PlayerControllerInterface;
 
 
-public interface PlayerViewInterface  { //TODO: You may need to complete this header
+public interface PlayerViewInterface {
 
 
 
